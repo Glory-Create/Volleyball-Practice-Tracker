@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Volleyball Pro Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: linear-gradient(160deg,#0d0d1a 0%,#121228 60%,#0d1420 100%); min-height: 100vh; font-family: -apple-system, 'Inter', sans-serif; color: #fff; }
+  ::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const STORAGE_KEY = "vball-tracker-v4";
+
+const SKILL_CATEGORIES = [
+  {
+    id: "serving", label: "Serving", emoji: "🏐", color: "#E8B84B",
+    skills: [
+      { id: "underhand_serve", label: "Underhand Serve", levels: [
+        { label: "Just Trying",  task: "Get 5 underhand serves over the net" },
+        { label: "Getting It",   task: "Get 10 underhand serves over the net in a row" },
+        { label: "Consistent",   task: "Land 15 underhand serves in bounds in a row" },
+        { label: "Targeting",    task: "Hit the back half of the court 10 times in a row" },
+        { label: "Mastered",     task: "Land 20 underhand serves to any target without missing" },
+      ]},
+      { id: "overhand_serve", label: "Overhand Serve", levels: [
+        { label: "Just Trying",  task: "Toss + swing — get 5 overhand serves over the net" },
+        { label: "Getting It",   task: "Get 10 overhand serves over the net in a row" },
+        { label: "Consistent",   task: "Land 15 overhand serves in bounds in a row" },
+        { label: "Targeting",    task: "Hit the back half of the court 10 times in a row" },
+        { label: "Mastered",     task: "Land 20 overhand serves in bounds without missing" },
+      ]},
+      { id: "float_serve", label: "Float Serve", levels: [
+        { label: "Just Trying",  task: "Open palm, flat contact — get 10 float serves over the net" },
+        { label: "Getting It",   task: "Land 15 float serves in bounds in a row" },
+        { label: "Consistent",   task: "Serve 30 in a row — aim for the back half every time" },
+        { label: "Targeting",    task: "Hit a water bottle target in the back corner 5 times" },
+        { label: "Mastered",     task: "Serve 10 in a row to alternating corners without missing" },
+      ]},
+      { id: "serve_zones", label: "Serving to Zones", levels: [
+        { label: "Just Trying",  task: "Serve 10 balls — try to aim left vs right" },
+        { label: "Getting It",   task: "Hit the left side 5 times, then the right side 5 times" },
+        { label: "Consistent",   task: "Alternate left and right — 20 serves, 16 in the right zone" },
+        { label: "Targeting",    task: "Hit a cone in each back corner — 5 hits each side" },
+        { label: "Mastered",     task: "Serve 15 in a row mixing short, deep, left, and right" },
+      ]},
+      { id: "jump_serve", label: "Jump Serve", levels: [
+        { label: "Just Trying",  task: "Practice the 3-step approach without a ball — 20 times" },
+        { label: "Getting It",   task: "Toss + jump + swing — don't worry about the net yet — 20 reps" },
+        { label: "Consistent",   task: "Get 10 out of 20 jump serves in bounds" },
+        { label: "Targeting",    task: "Get 20 jump serves in bounds in a row" },
+        { label: "Mastered",     task: "Hit 10 jump serves to a target zone without missing" },
+      ]},
+    ],
+  },
+  {
+    id: "passing", label: "Passing", emoji: "🤲", color: "#4A90D9",
+    skills: [
+      { id: "platform_form", label: "Platform Form", levels: [
+        { label: "Just Trying",  task: "Clasp hands + make a flat platform — hold it for 10 seconds" },
+        { label: "Getting It",   task: "Bump the ball up to yourself 5 times without dropping it" },
+        { label: "Consistent",   task: "Keep a self-bump rally going for 30 seconds" },
+        { label: "Targeting",    task: "Bump to a wall target 15 times in a row" },
+        { label: "Mastered",     task: "Keep a self-bump rally going for 2 full minutes" },
+      ]},
+      { id: "bump", label: "Forearm Pass (Bump)", levels: [
+        { label: "Just Trying",  task: "Have someone toss to you — bump it back 5 times" },
+        { label: "Getting It",   task: "Rebounder passing — keep a rally going for 30 seconds" },
+        { label: "Consistent",   task: "Pass 15 tosses to a target (cone at the setter spot)" },
+        { label: "Targeting",    task: "Have someone throw hard — pass it back to their hands 20 times" },
+        { label: "Mastered",     task: "Receive 20 serves — pass every one to the setter target" },
+      ]},
+      { id: "serve_receive", label: "Serve Receive", levels: [
+        { label: "Just Trying",  task: "Receive 10 easy underhand serves — just get them up" },
+        { label: "Getting It",   task: "Receive 15 overhand serves — move your feet before passing" },
+        { label: "Consistent",   task: "Receive 20 serves — pass each one to the setter target" },
+        { label: "Targeting",    task: "Receive 30 serves to any spot — no more than 5 errors" },
+        { label: "Mastered",     task: "Receive 20 tough serves — every bad pass = 5 squats!" },
+      ]},
+      { id: "overhead_pass", label: "Overhead Pass", levels: [
+        { label: "Just Trying",  task: "Set the ball straight up 10 times sitting on the floor" },
+        { label: "Getting It",   task: "Keep a standing self-set rally going for 30 seconds" },
+        { label: "Consistent",   task: "Set the same wall spot 20 times — no spin allowed" },
+        { label: "Targeting",    task: "Alternate left and right wall targets — 30 sets total" },
+        { label: "Mastered",     task: "Set from the setter spot to a hitter 20 times in a row" },
+      ]},
+      { id: "diving", label: "Diving", levels: [
+        { label: "Just Trying",  task: "Pancake slide on carpet — 5 times each side, no ball (wear pads!)" },
+        { label: "Getting It",   task: "Side roll left and right — 10 rolls each direction (wear pads!)" },
+        { label: "Consistent",   task: "Sprint and dig a rolling ball before it bounces twice — 10 reps" },
+        { label: "Targeting",    task: "Dig a spiked ball at your feet — 15 reps (wear pads!)" },
+        { label: "Mastered",     task: "Scramble drill — dig 3 balls to different spots in a row — 8 rounds" },
+      ]},
+    ],
+  },
+  {
+    id: "setting", label: "Setting", emoji: "🙌", color: "#3BAF7E",
+    skills: [
+      { id: "hand_shape", label: "Hand Shape", levels: [
+        { label: "Just Trying",  task: "Make a triangle with thumbs + index fingers — hold a ball overhead 10 seconds" },
+        { label: "Getting It",   task: "Set the ball straight up 10 times sitting down — catch and reset" },
+        { label: "Consistent",   task: "Set straight up 20 times in a row — no spin, no double touch" },
+        { label: "Targeting",    task: "Set to the same wall spot 15 times — no spin on any of them" },
+        { label: "Mastered",     task: "Keep a standing self-set rally going for 2 full minutes" },
+      ]},
+      { id: "hand_set", label: "Setting to Target", levels: [
+        { label: "Just Trying",  task: "Set to a wall 10 times — just get it there" },
+        { label: "Getting It",   task: "Set the same wall spot 20 times — no spin allowed" },
+        { label: "Consistent",   task: "Alternate left and right wall targets — 20 sets total" },
+        { label: "Targeting",    task: "Someone passes to you — set to a cone target 15 times" },
+        { label: "Mastered",     task: "Set from zone 2 to an outside hitter 20 times in a row" },
+      ]},
+      { id: "back_set", label: "Back Set", levels: [
+        { label: "Just Trying",  task: "Self-toss a back set 10 times — just feel the motion" },
+        { label: "Getting It",   task: "Set backward to a wall 15 times" },
+        { label: "Consistent",   task: "Receive a pass + back set to a target — 15 reps" },
+        { label: "Targeting",    task: "Alternate front and back sets randomly — 20 reps" },
+        { label: "Mastered",     task: "Live pass-set-hit — mix front and back, hitter adjusts — 20 reps" },
+      ]},
+      { id: "setting_tempo", label: "Setting Speed", levels: [
+        { label: "Just Trying",  task: "Receive a pass and set without holding — 10 reps" },
+        { label: "Getting It",   task: "Set a quick ball to the outside — don't wait on it — 15 reps" },
+        { label: "Consistent",   task: "Pass-set combo with a partner — 20 reps, keep the rhythm going" },
+        { label: "Targeting",    task: "Set right out of a tough pass — no reset allowed — 15 reps" },
+        { label: "Mastered",     task: "3v3 small court game — set every ball you can touch" },
+      ]},
+      { id: "court_vision", label: "Court Vision", levels: [
+        { label: "Just Trying",  task: "Watch a match — guess the setter's direction before every set" },
+        { label: "Getting It",   task: "Call out which hitter you're setting out loud in every drill today" },
+        { label: "Consistent",   task: "Partner holds up 1 or 2 fingers — set to that hitter — 15 reps" },
+        { label: "Targeting",    task: "3v3 game — call every set out loud before you deliver it" },
+        { label: "Mastered",     task: "Review your practice video — aim for 80% best-choice sets" },
+      ]},
+    ],
+  },
+  {
+    id: "attacking", label: "Spiking", emoji: "💥", color: "#E85D4A",
+    skills: [
+      { id: "arm_swing_basic", label: "Basic Arm Swing", levels: [
+        { label: "Just Trying",  task: "Stand at the net — toss + swing with elbow high — 10 reps" },
+        { label: "Getting It",   task: "Hit 20 balls at the net — elbow above shoulder every time" },
+        { label: "Consistent",   task: "Rebounder swings 3 × 10 — elbow high, contact in front" },
+        { label: "Targeting",    task: "Hit 3 × 15 on the rebounder — snap your wrist at the end" },
+        { label: "Mastered",     task: "Hit 30 balls over the net — all of them hit the floor on the other side" },
+      ]},
+      { id: "approach", label: "Attack Approach", levels: [
+        { label: "Just Trying",  task: "Walk the 4-step pattern 10 times slow — right, left, right, left" },
+        { label: "Getting It",   task: "Do the full approach 20 times fast — focus on the last two big steps" },
+        { label: "Consistent",   task: "Full approach + jump, no ball — land on two feet — 20 reps" },
+        { label: "Targeting",    task: "Approach + hit a tossed ball — focus on timing — 20 reps" },
+        { label: "Mastered",     task: "Full approach + spike 30 balls — 25 must hit the floor" },
+      ]},
+      { id: "spiking_over_net", label: "Spiking Over Net", levels: [
+        { label: "Just Trying",  task: "Spike 10 balls over the net — don't worry about aim" },
+        { label: "Getting It",   task: "Spike 20 balls — all must go over and in bounds" },
+        { label: "Consistent",   task: "Spike 15 in a row without hitting the net or going out" },
+        { label: "Targeting",    task: "Spike at the back corners — 8 hits each corner" },
+        { label: "Mastered",     task: "Spike 20 in a row to a target zone — no errors" },
+      ]},
+      { id: "line_cross", label: "Line vs Cross", levels: [
+        { label: "Just Trying",  task: "Aim for the line — hit 10 balls toward the sideline" },
+        { label: "Getting It",   task: "Aim for cross-court — hit 10 balls to the opposite corner" },
+        { label: "Consistent",   task: "Alternate line and cross — 20 total, decide before you jump" },
+        { label: "Targeting",    task: "Hit 2 targets on the rebounder — 12 out of 15 on each" },
+        { label: "Mastered",     task: "React to a blocker closing line or cross — hit the open side — 20 reps" },
+      ]},
+      { id: "tip", label: "Tip Shot", levels: [
+        { label: "Just Trying",  task: "Softly tip 10 balls over the net with your fingertips" },
+        { label: "Getting It",   task: "Full approach + tip — make it look like a spike — 15 reps" },
+        { label: "Consistent",   task: "Tip to a floor target — hit it 10 times" },
+        { label: "Targeting",    task: "3 floor targets — 8 tips each, track your hits" },
+        { label: "Mastered",     task: "Mix tips and spikes randomly — 20 reps, no pattern" },
+      ]},
+    ],
+  },
+  {
+    id: "jumping", label: "Jumping", emoji: "⬆️", color: "#7B5EA7",
+    skills: [
+      { id: "jump_basics", label: "Jump Form", levels: [
+        { label: "Just Trying",  task: "Jump straight up 10 times — swing arms for height" },
+        { label: "Getting It",   task: "Jump as high as you can 15 times — land on two feet, land soft" },
+        { label: "Consistent",   task: "Squat + jump 3 × 8 — explode up, land quiet" },
+        { label: "Targeting",    task: "Jump and touch the highest point you can reach — 15 reps" },
+        { label: "Mastered",     task: "Beat your highest wall touch 3 times in one session" },
+      ]},
+      { id: "jump_rope", label: "Jump Rope", levels: [
+        { label: "Just Trying",  task: "Jump rope for 30 seconds without stopping" },
+        { label: "Getting It",   task: "Jump rope for 1 minute without stopping" },
+        { label: "Consistent",   task: "Jump rope 3 × 1 minute, rest 30 seconds between sets" },
+        { label: "Targeting",    task: "Jump rope 3 × 2 minutes — stay on your toes the whole time" },
+        { label: "Mastered",     task: "Jump rope 5 minutes total without stopping" },
+      ]},
+      { id: "box_jumps", label: "Box Jumps", levels: [
+        { label: "Just Trying",  task: "Step up on the box 10 times — get comfortable with the height" },
+        { label: "Getting It",   task: "Jump up on the box, step down — 10 reps, land soft" },
+        { label: "Consistent",   task: "Box jumps 3 × 10 — land quiet, no stomping!" },
+        { label: "Targeting",    task: "Box jumps 3 × 12 — immediately step off and reset fast" },
+        { label: "Mastered",     task: "Consecutive box jumps — 5 in a row, 4 sets, no pausing" },
+      ]},
+      { id: "vertical", label: "Vertical Jump", levels: [
+        { label: "Just Trying",  task: "Squat jumps × 8 — bend, explode up, land soft" },
+        { label: "Getting It",   task: "Squat jumps 3 × 8 — go as high as possible every time" },
+        { label: "Consistent",   task: "Depth drops 2 × 6 — step off box, land + immediately jump up" },
+        { label: "Targeting",    task: "Depth drops 3 × 6 — fast ground contact = more power" },
+        { label: "Mastered",     task: "Approach jump at the net — touch as high as you can — 15 reps" },
+      ]},
+      { id: "block_jump", label: "Block Jump", levels: [
+        { label: "Just Trying",  task: "Jump at the net with both hands above the tape — 15 times" },
+        { label: "Getting It",   task: "Shuffle 3 steps + block jump — 10 reps each direction" },
+        { label: "Consistent",   task: "Partner toss over the net — jump and block it back — 15 reps" },
+        { label: "Targeting",    task: "Shuffle middle to outside + block jump — 10 reps each way" },
+        { label: "Mastered",     task: "Block a real spike — get your hands on the ball — 15 reps" },
+      ]},
+    ],
+  },
+  {
+    id: "defense", label: "Defense", emoji: "🛡️", color: "#5AAFB0",
+    skills: [
+      { id: "ready_position", label: "Ready Position", levels: [
+        { label: "Just Trying",  task: "Stand in ready position — knees bent, arms out — hold 20 seconds" },
+        { label: "Getting It",   task: "Ready position + shuffle left + shuffle right — 10 reps each" },
+        { label: "Consistent",   task: "Someone calls left, right, or forward — you sprint that way — 20 calls" },
+        { label: "Targeting",    task: "Ball dropped anywhere — get there before it bounces twice — 15 reps" },
+        { label: "Mastered",     task: "Reaction drill — react to any ball for 1 full minute without stopping" },
+      ]},
+      { id: "digging", label: "Digging Spikes", levels: [
+        { label: "Just Trying",  task: "Someone throws a ball at you — get your platform on it — 10 reps" },
+        { label: "Getting It",   task: "Have someone throw hard at your platform — dig 15 in a row" },
+        { label: "Consistent",   task: "Spike the rebounder + dig the rebound — 3 × 10" },
+        { label: "Targeting",    task: "Partner rolls left + right alternately — move and dig — 15 reps" },
+        { label: "Mastered",     task: "Dig a spike + scramble back to ready position — 12 reps" },
+      ]},
+      { id: "positioning", label: "Court Positioning", levels: [
+        { label: "Just Trying",  task: "Draw the court and label all 6 rotation zones from memory" },
+        { label: "Getting It",   task: "Coach calls a rotation — walk to your correct spot — 15 reps" },
+        { label: "Consistent",   task: "Watch a match video — pause + call your position before each serve" },
+        { label: "Targeting",    task: "Coach points to setter position — move to your defensive spot — 15 reps" },
+        { label: "Mastered",     task: "Scrimmage — focus only on positioning, not touching the ball" },
+      ]},
+      { id: "blocking", label: "Blocking", levels: [
+        { label: "Just Trying",  task: "Jump at the net with hands above the tape — 15 times" },
+        { label: "Getting It",   task: "Someone approaches on the other side — jump when they do — 15 reps" },
+        { label: "Consistent",   task: "Jump + reach hands over the net as far as possible — 20 reps" },
+        { label: "Targeting",    task: "Partner spikes + you block — try to get hands on the ball — 15 reps" },
+        { label: "Mastered",     task: "Shuffle middle to outside + block jump — 10 reps each direction" },
+      ]},
+      { id: "communication", label: "Communication", levels: [
+        { label: "Just Trying",  task: "Say 'mine!' every time you go for a ball in practice today" },
+        { label: "Getting It",   task: "Call 'mine!' or 'yours!' on every ball during a drill — no silent passes" },
+        { label: "Consistent",   task: "3v3 game — every player must call the ball before touching it" },
+        { label: "Targeting",    task: "Call your set direction out loud before every set in practice today" },
+        { label: "Mastered",     task: "Full scrimmage — lead your side, no one is ever confused about who takes the ball" },
+      ]},
+    ],
+  },
+];
+
+const CHART_ITEMS = [
+  { key: "serving",   label: "Serving",  color: "#E8B84B" },
+  { key: "passing",   label: "Passing",  color: "#4A90D9" },
+  { key: "setting",   label: "Setting",  color: "#3BAF7E" },
+  { key: "attacking", label: "Spiking",  color: "#E85D4A" },
+  { key: "jumping",   label: "Jumping",  color: "#7B5EA7" },
+  { key: "defense",   label: "Defense",  color: "#5AAFB0" },
+];
+
+function defaultProgress() {
+  const p = {};
+  SKILL_CATEGORIES.forEach(cat => cat.skills.forEach(s => { p[s.id] = 0; }));
+  return p;
+}
+
+function catPercent(catId, progress) {
+  const cat = SKILL_CATEGORIES.find(c => c.id === catId);
+  if (!cat) return 0;
+  const total = cat.skills.reduce((sum, s) => sum + (progress[s.id] || 0), 0);
+  return Math.round((total / (cat.skills.length * 4)) * 100);
+}
+
+function Radar({ percentages }) {
+  const cx = 155, cy = 155, r = 100;
+  const n = percentages.length;
+  const angles = percentages.map((_, i) => (Math.PI * 2 * i) / n - Math.PI / 2);
+  const pt = (a, rad) => [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+  const dataPoints = percentages.map((p, i) => pt(angles[i], (p / 100) * r));
+  const dataPath = dataPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ") + " Z";
+  return (
+    <svg viewBox="0 0 310 310" width="100%" style={{maxWidth:300,display:"block",margin:"0 auto"}}>
+      {[25,50,75,100].map(lvl => {
+        const pts = angles.map(a => pt(a,(lvl/100)*r));
+        const path = pts.map((p,i)=>`${i===0?"M":"L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")+" Z";
+        return <path key={lvl} d={path} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="1"/>;
+      })}
+      {angles.map((a,i)=>{ const [x,y]=pt(a,r); return <line key={i} x1={cx} y1={cy} x2={x.toFixed(1)} y2={y.toFixed(1)} stroke="rgba(255,255,255,0.09)" strokeWidth="1"/>; })}
+      <path d={dataPath} fill="rgba(232,184,75,0.13)" stroke="#E8B84B" strokeWidth="2"/>
+      {dataPoints.map((p,i)=><circle key={i} cx={p[0].toFixed(1)} cy={p[1].toFixed(1)} r="4" fill={CHART_ITEMS[i].color} stroke="#0d0d1a" strokeWidth="1.5"/>)}
+      {percentages.map((p,i)=>{
+        const [lx,ly]=pt(angles[i],r+26);
+        return (
+          <g key={i}>
+            <text x={lx.toFixed(1)} y={(ly-5).toFixed(1)} textAnchor="middle" fill={CHART_ITEMS[i].color} fontSize="10" fontFamily="sans-serif" fontWeight="700">{CHART_ITEMS[i].label}</text>
+            <text x={lx.toFixed(1)} y={(ly+9).toFixed(1)} textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="9.5" fontFamily="sans-serif">{p}%</text>
+          </g>
+        );
+      })}
+      <circle cx={cx} cy={cy} r="14" fill="#0d0d1a" stroke="rgba(255,255,255,0.1)" strokeWidth="1"/>
+      <text x={cx} y={cy+5} textAnchor="middle" fontSize="15">🏐</text>
+    </svg>
+  );
+}
+
+function SkillCard({ skill, level, color, onLevelChange }) {
+  const [open, setOpen] = React.useState(false);
+  const isMaxed = level >= 4;
+  const current = skill.levels[Math.min(level, 3)];
+  return (
+    <div style={{marginBottom:8}}>
+      <button onClick={()=>setOpen(o=>!o)} style={{width:"100%",background:open?`${color}15`:"rgba(255,255,255,0.04)",border:`1px solid ${open?color+"50":"rgba(255,255,255,0.07)"}`,borderRadius:open?"12px 12px 0 0":"12px",padding:"11px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <div style={{display:"flex",gap:3}}>
+            {[0,1,2,3,4].map(i=>(
+              <div key={i} style={{width:7,height:7,borderRadius:"50%",background:i<level?color:i===level&&!isMaxed?color+"55":"rgba(255,255,255,0.1)"}}/>
+            ))}
+          </div>
+          <span style={{fontSize:13,fontWeight:600,color:isMaxed?color:"rgba(255,255,255,0.88)"}}>{skill.label}</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <span style={{fontSize:11,color:isMaxed?color:"rgba(255,255,255,0.38)",fontWeight:isMaxed?700:400}}>{isMaxed?"✓ Done!":current.label}</span>
+          <span style={{fontSize:11,color:"rgba(255,255,255,0.25)",display:"inline-block",transform:open?"rotate(180deg)":"none"}}>▾</span>
+        </div>
+      </button>
+      {open && (
+        <div style={{background:`${color}0e`,border:`1px solid ${color}35`,borderTop:"none",borderRadius:"0 0 12px 12px",padding:"14px 16px"}}>
+          {isMaxed ? (
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <span style={{fontSize:22}}>🌟</span>
+              <div>
+                <div style={{fontSize:13,fontWeight:700,color}}>Skill Mastered!</div>
+                <div style={{fontSize:12,color:"rgba(255,255,255,0.45)",marginTop:2}}>Keep it sharp in practice.</div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{fontSize:16,fontWeight:700,color:"#fff",lineHeight:1.4,marginBottom:16}}>{current.task}</div>
+              <div style={{display:"flex",alignItems:"center",gap:6}}>
+                <span style={{fontSize:11,color:"rgba(255,255,255,0.3)",marginRight:2}}>Level:</span>
+                {[0,1,2,3,4].map(i=>(
+                  <button key={i} onClick={()=>onLevelChange(i)} style={{width:28,height:28,borderRadius:"50%",border:`1.5px solid ${i===level?color:"rgba(255,255,255,0.15)"}`,background:i<level?color+"33":i===level?color:"transparent",color:i<=level?"#fff":"rgba(255,255,255,0.3)",fontSize:11,fontWeight:700,cursor:"pointer"}}>{i}</button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function App() {
+  const [progress, setProgress] = React.useState(defaultProgress);
+  const [activeTab, setActiveTab] = React.useState("overview");
+  const [loaded, setLoaded] = React.useState(false);
+
+  React.useEffect(()=>{
+    try { const s=localStorage.getItem(STORAGE_KEY); if(s) setProgress(JSON.parse(s)); } catch{}
+    setLoaded(true);
+  },[]);
+  React.useEffect(()=>{ if(loaded) localStorage.setItem(STORAGE_KEY,JSON.stringify(progress)); },[progress,loaded]);
+
+  const setSkill=(id,lvl)=>setProgress(p=>({...p,[id]:lvl}));
+  const radarData=CHART_ITEMS.map(item=>catPercent(item.key,progress));
+  const overallPct=Math.round(radarData.reduce((a,b)=>a+b,0)/radarData.length);
+  const weakestIdx=radarData.indexOf(Math.min(...radarData));
+  const tabs=[{id:"overview",label:"Overview"},...SKILL_CATEGORIES.map(c=>({id:c.id,label:`${c.emoji} ${c.label}`}))];
+
+  return (
+    <div style={{minHeight:"100vh",paddingBottom:60}}>
+      {/* Header */}
+      <div style={{background:"rgba(255,255,255,0.03)",borderBottom:"1px solid rgba(255,255,255,0.07)",padding:"18px 20px 14px",position:"sticky",top:0,zIndex:10,backdropFilter:"blur(12px)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontSize:20}}>🏐</span>
+              <span style={{fontSize:17,fontWeight:800,letterSpacing:"-0.3px"}}>Volleyball Pro Tracker</span>
+            </div>
+            <div style={{fontSize:11,color:"rgba(255,255,255,0.3)",marginTop:2}}>Tap any skill to see your drill</div>
+          </div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:30,fontWeight:900,color:"#E8B84B",lineHeight:1}}>{overallPct}%</div>
+            <div style={{fontSize:10,color:"rgba(255,255,255,0.3)"}}>pro score</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{display:"flex",overflowX:"auto",gap:4,padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,0.05)"}}>
+        {tabs.map(tab=>{
+          const cat=SKILL_CATEGORIES.find(c=>c.id===tab.id);
+          const active=activeTab===tab.id;
+          return <button key={tab.id} onClick={()=>setActiveTab(tab.id)} style={{flexShrink:0,padding:"6px 13px",borderRadius:20,border:"1px solid",borderColor:active?(cat?.color||"#E8B84B"):"rgba(255,255,255,0.09)",background:active?(cat?.color||"#E8B84B")+"20":"transparent",color:active?(cat?.color||"#E8B84B"):"rgba(255,255,255,0.5)",fontSize:11.5,fontWeight:active?700:400,cursor:"pointer",whiteSpace:"nowrap"}}>{tab.label}</button>;
+        })}
+      </div>
+
+      <div style={{padding:"16px 16px 0"}}>
+        {activeTab==="overview" && (
+          <div>
+            <div style={{marginBottom:16}}><Radar percentages={radarData}/></div>
+            <div style={{background:`${CHART_ITEMS[weakestIdx].color}12`,border:`1px solid ${CHART_ITEMS[weakestIdx].color}28`,borderRadius:14,padding:"12px 14px",marginBottom:12,display:"flex",gap:10,alignItems:"center"}}>
+              <span style={{fontSize:20}}>🎯</span>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:CHART_ITEMS[weakestIdx].color}}>Focus Here Next</div>
+                <div style={{fontSize:12,color:"rgba(255,255,255,0.55)",marginTop:1}}><strong style={{color:"#fff"}}>{CHART_ITEMS[weakestIdx].label}</strong> is your lowest at {radarData[weakestIdx]}%</div>
+              </div>
+            </div>
+            {CHART_ITEMS.map((item,i)=>(
+              <button key={item.key} onClick={()=>setActiveTab(item.key)} style={{width:"100%",background:"rgba(255,255,255,0.035)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:12,padding:"11px 14px",textAlign:"left",cursor:"pointer",marginBottom:7,display:"block"}}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
+                  <span style={{fontSize:13,fontWeight:600,color:item.color}}>{item.label}</span>
+                  <span style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,0.6)"}}>{radarData[i]}%</span>
+                </div>
+                <div style={{height:5,borderRadius:3,background:"rgba(255,255,255,0.07)",overflow:"hidden"}}>
+                  <div style={{height:"100%",width:`${radarData[i]}%`,background:item.color,borderRadius:3}}/>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+        {SKILL_CATEGORIES.map(cat=>{
+          if(activeTab!==cat.id) return null;
+          const pct=catPercent(cat.id,progress);
+          return (
+            <div key={cat.id}>
+              <div style={{background:`${cat.color}10`,border:`1px solid ${cat.color}25`,borderRadius:14,padding:"12px 16px",marginBottom:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                <div style={{fontSize:16,fontWeight:800,color:cat.color}}>{cat.emoji} {cat.label}</div>
+                <div style={{textAlign:"right"}}>
+                  <div style={{fontSize:28,fontWeight:900,color:cat.color}}>{pct}%</div>
+                  <div style={{fontSize:10,color:"rgba(255,255,255,0.3)"}}>mastery</div>
+                </div>
+              </div>
+              {cat.skills.map(skill=>(
+                <SkillCard key={skill.id} skill={skill} level={progress[skill.id]||0} color={cat.color} onLevelChange={lvl=>setSkill(skill.id,lvl)}/>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
